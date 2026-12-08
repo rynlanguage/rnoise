@@ -92,3 +92,79 @@ pub fun cell_id2d(x: f64, z: f64, seed: u32) -> u32 {
     }
     return hash::hash2d(best_x, best_z, seed)
 }
+
+// 3D Worley / Cellular noise in [0.0, 1.0] (great for 3D caves and crystal cells).
+pub fun worley3d(x: f64, y: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iy := hash::floor_i32(y)
+    iz := hash::floor_i32(z)
+    mut min_d2 := 999.0
+    mut dz: i32 = -1
+    while dz <= 1 {
+        mut dy: i32 = -1
+        while dy <= 1 {
+            mut dx: i32 = -1
+            while dx <= 1 {
+                cx := ix + dx
+                cy := iy + dy
+                cz := iz + dz
+                px := (cx as f64) + hash::hash3d_f64(cx, cy, cz, seed)
+                py := (cy as f64) + hash::hash3d_f64(cx, cy, cz, seed ^ (2654435761 as u32))
+                pz := (cz as f64) + hash::hash3d_f64(cx, cy, cz, seed ^ (1597334677 as u32))
+                ox := px - x
+                oy := py - y
+                oz := pz - z
+                d2 := ox * ox + oy * oy + oz * oz
+                when d2 < min_d2 {
+                    min_d2 = d2
+                }
+                dx += 1
+            }
+            dy += 1
+        }
+        dz += 1
+    }
+    mut d := math::sqrt(min_d2)
+    when d > 1.0 { d = 1.0 }
+    return d
+}
+
+// 3D Worley F2 - F1 edge distance in [0.0, 1.0].
+pub fun worley3d_edge(x: f64, y: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iy := hash::floor_i32(y)
+    iz := hash::floor_i32(z)
+    mut d1 := 999.0
+    mut d2 := 999.0
+    mut dz: i32 = -1
+    while dz <= 1 {
+        mut dy: i32 = -1
+        while dy <= 1 {
+            mut dx: i32 = -1
+            while dx <= 1 {
+                cx := ix + dx
+                cy := iy + dy
+                cz := iz + dz
+                px := (cx as f64) + hash::hash3d_f64(cx, cy, cz, seed)
+                py := (cy as f64) + hash::hash3d_f64(cx, cy, cz, seed ^ (2654435761 as u32))
+                pz := (cz as f64) + hash::hash3d_f64(cx, cy, cz, seed ^ (1597334677 as u32))
+                ox := px - x
+                oy := py - y
+                oz := pz - z
+                dist_sq := ox * ox + oy * oy + oz * oz
+                when dist_sq < d1 {
+                    d2 = d1
+                    d1 = dist_sq
+                } else when dist_sq < d2 {
+                    d2 = dist_sq
+                }
+                dx += 1
+            }
+            dy += 1
+        }
+        dz += 1
+    }
+    mut edge := math::sqrt(d2) - math::sqrt(d1)
+    when edge > 1.0 { edge = 1.0 }
+    return edge
+}

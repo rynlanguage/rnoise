@@ -11,23 +11,30 @@ fun main() {
     h3 := hash::hash2d(11, 20, seed)
     echo "hash_ok={h1 == h2 && h1 != h3}"
 
+    p1 := fractal::perlin1d(2.5, seed)
     p2 := perlin::perlin2d(3.4, 7.8, seed)
     p3 := perlin::perlin3d(1.2, 3.4, 5.6, seed)
     s2 := simplex::simplex2d(4.1, -2.3, seed)
     s3 := simplex::simplex3d(1.5, 2.5, -3.5, seed)
     w1 := worley::worley2d(2.5, 3.5, seed)
-    we := worley::worley2d_edge(2.5, 3.5, seed)
+    w3 := worley::worley3d(1.5, 2.5, 3.5, seed)
+    we3 := worley::worley3d_edge(1.5, 2.5, 3.5, seed)
     cid := worley::cell_id2d(2.5, 3.5, seed)
-    echo "bounds_ok={p2 >= -1.0 && p2 <= 1.0 && p3 >= -1.0 && p3 <= 1.0 && s2 >= -1.0 && s2 <= 1.0 && s3 >= -1.0 && s3 <= 1.0 && w1 >= 0.0 && w1 <= 1.0 && we >= 0.0 && we <= 1.0 && cid != 0}"
+    echo "bounds_ok={p1 >= -1.0 && p1 <= 1.0 && p2 >= -1.0 && p2 <= 1.0 && p3 >= -1.0 && p3 <= 1.0 && s2 >= -1.0 && s2 <= 1.0 && s3 >= -1.0 && s3 <= 1.0 && w1 >= 0.0 && w1 <= 1.0 && w3 >= 0.0 && w3 <= 1.0 && we3 >= 0.0 && we3 <= 1.0 && cid != 0}"
 
     n := fractal::Noise::terrain(seed).with_frequency(0.08).with_octaves(5)
     f := n.fbm2d_01(12.0, 24.0)
     r := n.ridged2d(12.0, 24.0)
     b := n.billow2d(12.0, 24.0)
+    pp := n.pingpong2d(12.0, 24.0)
     w := n.warped2d(12.0, 24.0, 12.0)
+    c := n.curl2d(12.0, 24.0)
+    sl := n.slope2d(12.0, 24.0)
+    sm := fractal::smooth_min(0.4, 0.5, 0.2)
     grid := n.sample_grid2d(0, 0, 8, 8)
     hm := n.sample_heightmap_i32(0, 0, 4, 4, 40, 120)
     bytes := n.sample_heightmap_u8(0, 0, 4, 4)
     ter := fractal::terraces(0.62, 4)
-    echo "fractal_ok={f >= 0.0 && f <= 1.0 && r >= 0.0 && r <= 1.0 && b >= 0.0 && b <= 1.0 && w >= -1.0 && w <= 1.0 && grid.len() == 64 && hm.len() == 16 && bytes.len() == 16 && ter >= 0.0 && ter <= 1.0}"
+    echo "fractal_ok={f >= 0.0 && f <= 1.0 && r >= 0.0 && r <= 1.0 && b >= 0.0 && b <= 1.0 && pp >= 0.0 && pp <= 1.0 && w >= -1.0 && w <= 1.0 && sl >= 0.0 && sm <= 0.4 && grid.len() == 64 && hm.len() == 16 && bytes.len() == 16 && ter >= 0.0 && ter <= 1.0}"
+    _ := c.x + c.z
 }

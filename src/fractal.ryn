@@ -4,6 +4,12 @@ use rnoise::hash
 use rnoise::perlin
 use rnoise::simplex
 use rnoise::worley
+use std::math
+
+pub struct Vec2f {
+    pub x: f64,
+    pub z: f64,
+}
 
 pub fun clamp01(v: f64) -> f64 {
     when v < 0.0 { return 0.0 }
@@ -23,6 +29,17 @@ pub fun terraces(v: f64, steps: i32) -> f64 {
     idx := hash::floor_i32(clamp01(v) * s)
     return (idx as f64) / s
 }
+
+pub fun smooth_min(a: f64, b: f64, k: f64) -> f64 {
+    when k <= 0.0 {
+        when a < b { return a }
+        return b
+    }
+    h := clamp01(0.5 + 0.5 * (b - a) / k)
+    return hash::lerp(b, a, h) - k * h * (1.0 - h)
+}
+
+pub fun perlin1d(x: f64, seed: u32) -> f64 => perlin::perlin2d(x, 0.37, seed)
 
 pub struct Noise {
     pub seed: u32,
@@ -174,6 +191,49 @@ extend Noise {
         wx := self.fbm2d(x + 5.2, z + 1.3) * warp_amp
         wz := self.fbm2d(x + 17.9, z + 9.4) * warp_amp
         return self.fbm2d(x + wx, z + wz)
+    }
+
+    // Ping-pong fractal in [0.0, 1.0] (marble / layered strata).
+    pub fun pingpong2d(self, x: f64, z: f64) -> f64 {
+        mut sum := 0.0
+        mut norm := 0.0
+        mut amp := 1.0
+        mut freq := self.frequency
+        mut i: i32 = 0
+        while i < self.octaves {
+            s := self.seed + (i as u32) * (1013904223 as u32)
+            raw := (simplex::simplex2d(x * freq, z * freq, s) + 1.0) * 1.5
+            fl := hash::floor_i32(raw) as f64
+            frac := raw - fl
+            pp := when ((fl as i32) % 2) == 0 { frac } else { 1.0 - frac }
+            sum += pp * amp
+            norm += amp
+            amp *= self.gain
+            freq *= self.lacunarity
+            i += 1
+        }
+        when norm <= 0.0 { return 0.0 }
+        return sum / norm
+    }
+
+    // 2D divergence-free Curl Noise (flow field for particles, wind, and rivers).
+    pub fun curl2d(self, x: f64, z: f64) -> Vec2f {
+        eps := 0.01
+        n1 := self.fbm2d(x, z + eps)
+        n2 := self.fbm2d(x, z - eps)
+        n3 := self.fbm2d(x + eps, z)
+        n4 := self.fbm2d(x - eps, z)
+        dz := (n1 - n2) / (2.0 * eps)
+        dx := (n3 - n4) / (2.0 * eps)
+        return Vec2f { x: dz, z: -dx }
+    }
+
+    // Terrain slope magnitude at (x, z) (useful for cliff vs grass biome rules).
+    pub fun slope2d(self, x: f64, z: f64) -> f64 {
+        eps := 0.5
+        dx := (self.fbm2d_01(x + eps, z) - self.fbm2d_01(x - eps, z)) / (2.0 * eps)
+        dz := (self.fbm2d_01(x, z + eps) - self.fbm2d_01(x, z - eps)) / (2.0 * eps)
+        return math::sqrt(dx * dx + dz * dz)
     }
 
     // Batch samples a width*height 2D FBM grid in [0.0, 1.0].
