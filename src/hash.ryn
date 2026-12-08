@@ -1,0 +1,41 @@
+// Fast deterministic 2D/3D integer & float hashing for rnoise.
+
+pub fun hash2d(x: i32, z: i32, seed: u32) -> u32 {
+    mut h: u32 = seed ^ ((x as u32) * (374761393 as u32)) ^ ((z as u32) * (668265263 as u32))
+    h = (h ^ (h >> (13 as u32))) * (1274126177 as u32)
+    h = h ^ (h >> (16 as u32))
+    return h
+}
+
+pub fun hash3d(x: i32, y: i32, z: i32, seed: u32) -> u32 {
+    mut h: u32 = seed ^ ((x as u32) * (374761393 as u32)) ^ ((y as u32) * (668265263 as u32)) ^ ((z as u32) * (2147483647 as u32))
+    h = (h ^ (h >> (13 as u32))) * (1274126177 as u32)
+    h = h ^ (h >> (16 as u32))
+    return h
+}
+
+pub fun hash2d_f64(x: i32, z: i32, seed: u32) -> f64 {
+    return (hash2d(x, z, seed) as f64) / 4294967296.0
+}
+
+pub fun hash3d_f64(x: i32, y: i32, z: i32, seed: u32) -> f64 {
+    return (hash3d(x, y, z, seed) as f64) / 4294967296.0
+}
+
+pub fun hash2d_signed(x: i32, z: i32, seed: u32) -> f64 {
+    return hash2d_f64(x, z, seed) * 2.0 - 1.0
+}
+
+pub fun hash3d_signed(x: i32, y: i32, z: i32, seed: u32) -> f64 {
+    return hash3d_f64(x, y, z, seed) * 2.0 - 1.0
+}
+
+pub fun floor_i32(v: f64) -> i32 {
+    i := v as i32
+    when (i as f64) > v { return i - 1 }
+    return i
+}
+
+pub fun fade(t: f64) -> f64 => t * t * t * (t * (t * 6.0 - 15.0) + 10.0)
+
+pub fun lerp(a: f64, b: f64, t: f64) -> f64 => a + (b - a) * t

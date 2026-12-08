@@ -1,0 +1,102 @@
+// 2D and 3D Perlin & Value noise in [-1.0, 1.0] / [0.0, 1.0].
+
+use rnoise::hash
+
+fun grad2(h: u32, dx: f64, dz: f64) -> f64 {
+    g := h & (7 as u32)
+    when g == (0 as u32) { return dx + dz }
+    when g == (1 as u32) { return -dx + dz }
+    when g == (2 as u32) { return dx - dz }
+    when g == (3 as u32) { return -dx - dz }
+    when g == (4 as u32) { return dx }
+    when g == (5 as u32) { return -dx }
+    when g == (6 as u32) { return dz }
+    return -dz
+}
+
+fun grad3(h: u32, dx: f64, dy: f64, dz: f64) -> f64 {
+    g := h & (15 as u32)
+    u := when g < (8 as u32) { dx } else { dy }
+    v := when g < (4 as u32) { dy } else when g == (12 as u32) || g == (14 as u32) { dx } else { dz }
+    s0 := when (g & (1 as u32)) == (0 as u32) { u } else { -u }
+    s1 := when (g & (2 as u32)) == (0 as u32) { v } else { -v }
+    return s0 + s1
+}
+
+pub fun perlin2d(x: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iz := hash::floor_i32(z)
+    fx := x - (ix as f64)
+    fz := z - (iz as f64)
+    u := hash::fade(fx)
+    v := hash::fade(fz)
+
+    n00 := grad2(hash::hash2d(ix, iz, seed), fx, fz)
+    n10 := grad2(hash::hash2d(ix + 1, iz, seed), fx - 1.0, fz)
+    n01 := grad2(hash::hash2d(ix, iz + 1, seed), fx, fz - 1.0)
+    n11 := grad2(hash::hash2d(ix + 1, iz + 1, seed), fx - 1.0, fz - 1.0)
+
+    nx0 := hash::lerp(n00, n10, u)
+    nx1 := hash::lerp(n01, n11, u)
+    mut val := hash::lerp(nx0, nx1, v) * 0.70710678
+    when val < -1.0 { val = -1.0 }
+    when val > 1.0 { val = 1.0 }
+    return val
+}
+
+pub fun perlin3d(x: f64, y: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iy := hash::floor_i32(y)
+    iz := hash::floor_i32(z)
+    fx := x - (ix as f64)
+    fy := y - (iy as f64)
+    fz := z - (iz as f64)
+    u := hash::fade(fx)
+    v := hash::fade(fy)
+    w := hash::fade(fz)
+
+    n000 := grad3(hash::hash3d(ix, iy, iz, seed), fx, fy, fz)
+    n100 := grad3(hash::hash3d(ix + 1, iy, iz, seed), fx - 1.0, fy, fz)
+    n010 := grad3(hash::hash3d(ix, iy + 1, iz, seed), fx, fy - 1.0, fz)
+    n110 := grad3(hash::hash3d(ix + 1, iy + 1, iz, seed), fx - 1.0, fy - 1.0, fz)
+    n001 := grad3(hash::hash3d(ix, iy, iz + 1, seed), fx, fy, fz - 1.0)
+    n101 := grad3(hash::hash3d(ix + 1, iy, iz + 1, seed), fx - 1.0, fy, fz - 1.0)
+    n011 := grad3(hash::hash3d(ix, iy + 1, iz + 1, seed), fx, fy - 1.0, fz - 1.0)
+    n111 := grad3(hash::hash3d(ix + 1, iy + 1, iz + 1, seed), fx - 1.0, fy - 1.0, fz - 1.0)
+
+    nx00 := hash::lerp(n000, n100, u)
+    nx10 := hash::lerp(n010, n110, u)
+    nx01 := hash::lerp(n001, n101, u)
+    nx11 := hash::lerp(n011, n111, u)
+
+    nxy0 := hash::lerp(nx00, nx10, v)
+    nxy1 := hash::lerp(nx01, nx11, v)
+    mut val := hash::lerp(nxy0, nxy1, w)
+    when val < -1.0 { val = -1.0 }
+    when val > 1.0 { val = 1.0 }
+    return val
+}
+
+pub fun value2d(x: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iz := hash::floor_i32(z)
+    u := hash::fade(x - (ix as f64))
+    v := hash::fade(z - (iz as f64))
+    nx0 := hash::lerp(hash::hash2d_f64(ix, iz, seed), hash::hash2d_f64(ix + 1, iz, seed), u)
+    nx1 := hash::lerp(hash::hash2d_f64(ix, iz + 1, seed), hash::hash2d_f64(ix + 1, iz + 1, seed), u)
+    return hash::lerp(nx0, nx1, v)
+}
+
+pub fun value3d(x: f64, y: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iy := hash::floor_i32(y)
+    iz := hash::floor_i32(z)
+    u := hash::fade(x - (ix as f64))
+    v := hash::fade(y - (iy as f64))
+    w := hash::fade(z - (iz as f64))
+    c00 := hash::lerp(hash::hash3d_f64(ix, iy, iz, seed), hash::hash3d_f64(ix + 1, iy, iz, seed), u)
+    c10 := hash::lerp(hash::hash3d_f64(ix, iy + 1, iz, seed), hash::hash3d_f64(ix + 1, iy + 1, iz, seed), u)
+    c01 := hash::lerp(hash::hash3d_f64(ix, iy, iz + 1, seed), hash::hash3d_f64(ix + 1, iy, iz + 1, seed), u)
+    c11 := hash::lerp(hash::hash3d_f64(ix, iy + 1, iz + 1, seed), hash::hash3d_f64(ix + 1, iy + 1, iz + 1, seed), u)
+    return hash::lerp(hash::lerp(c00, c10, v), hash::lerp(c01, c11, v), w)
+}

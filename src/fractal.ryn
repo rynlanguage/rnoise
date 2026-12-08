@@ -1,0 +1,226 @@
+// High-level Noise builder with FBM, Ridged, Billow, Domain Warping, and 2D grid sampling.
+
+use rnoise::hash
+use rnoise::perlin
+use rnoise::simplex
+use rnoise::worley
+
+pub fun clamp01(v: f64) -> f64 {
+    when v < 0.0 { return 0.0 }
+    when v > 1.0 { return 1.0 }
+    return v
+}
+
+pub fun remap(v: f64, in_min: f64, in_max: f64, out_min: f64, out_max: f64) -> f64 {
+    when in_max == in_min { return out_min }
+    t := (v - in_min) / (in_max - in_min)
+    return out_min + (out_max - out_min) * t
+}
+
+pub fun terraces(v: f64, steps: i32) -> f64 {
+    when steps <= 1 { return clamp01(v) }
+    s := steps as f64
+    idx := hash::floor_i32(clamp01(v) * s)
+    return (idx as f64) / s
+}
+
+pub struct Noise {
+    pub seed: u32,
+    pub frequency: f64,
+    pub octaves: i32,
+    pub lacunarity: f64,
+    pub gain: f64,
+}
+
+fun abs_f64(v: f64) -> f64 {
+    when v < 0.0 { return -v }
+    return v
+}
+
+extend Noise {
+    pub fun new(seed: u32) -> Noise {
+        return Noise {
+            seed: seed,
+            frequency: 0.05,
+            octaves: 4,
+            lacunarity: 2.0,
+            gain: 0.5,
+        }
+    }
+
+    pub fun terrain(seed: u32) -> Noise => Noise { seed: seed, frequency: 0.02, octaves: 5, lacunarity: 2.0, gain: 0.5 }
+    pub fun caves(seed: u32) -> Noise => Noise { seed: seed, frequency: 0.04, octaves: 3, lacunarity: 2.1, gain: 0.5 }
+    pub fun clouds(seed: u32) -> Noise => Noise { seed: seed, frequency: 0.015, octaves: 4, lacunarity: 2.0, gain: 0.55 }
+
+    pub fun with_frequency(self, freq: f64) -> Noise {
+        return Noise { seed: self.seed, frequency: freq, octaves: self.octaves, lacunarity: self.lacunarity, gain: self.gain }
+    }
+
+    pub fun with_octaves(self, octaves: i32) -> Noise {
+        return Noise { seed: self.seed, frequency: self.frequency, octaves: octaves, lacunarity: self.lacunarity, gain: self.gain }
+    }
+
+    pub fun with_lacunarity(self, lacunarity: f64) -> Noise {
+        return Noise { seed: self.seed, frequency: self.frequency, octaves: self.octaves, lacunarity: lacunarity, gain: self.gain }
+    }
+
+    pub fun with_gain(self, gain: f64) -> Noise {
+        return Noise { seed: self.seed, frequency: self.frequency, octaves: self.octaves, lacunarity: self.lacunarity, gain: gain }
+    }
+
+    pub fun perlin2d(self, x: f64, z: f64) -> f64 {
+        return perlin::perlin2d(x * self.frequency, z * self.frequency, self.seed)
+    }
+
+    pub fun perlin3d(self, x: f64, y: f64, z: f64) -> f64 {
+        return perlin::perlin3d(x * self.frequency, y * self.frequency, z * self.frequency, self.seed)
+    }
+
+    pub fun simplex2d(self, x: f64, z: f64) -> f64 {
+        return simplex::simplex2d(x * self.frequency, z * self.frequency, self.seed)
+    }
+
+    pub fun simplex3d(self, x: f64, y: f64, z: f64) -> f64 {
+        return simplex::simplex3d(x * self.frequency, y * self.frequency, z * self.frequency, self.seed)
+    }
+
+    pub fun worley2d(self, x: f64, z: f64) -> f64 {
+        return worley::worley2d(x * self.frequency, z * self.frequency, self.seed)
+    }
+
+    // Fractal Brownian Motion in [-1.0, 1.0].
+    pub fun fbm2d(self, x: f64, z: f64) -> f64 {
+        mut sum := 0.0
+        mut norm := 0.0
+        mut amp := 1.0
+        mut freq := self.frequency
+        mut i: i32 = 0
+        while i < self.octaves {
+            s := self.seed + (i as u32) * (1013904223 as u32)
+            sum += simplex::simplex2d(x * freq, z * freq, s) * amp
+            norm += amp
+            amp *= self.gain
+            freq *= self.lacunarity
+            i += 1
+        }
+        when norm <= 0.0 { return 0.0 }
+        return sum / norm
+    }
+
+    // Normalized FBM in [0.0, 1.0].
+    pub fun fbm2d_01(self, x: f64, z: f64) -> f64 => self.fbm2d(x, z) * 0.5 + 0.5
+
+    // 3D FBM in [-1.0, 1.0] (great for 3D caves and volumetric clouds).
+    pub fun fbm3d(self, x: f64, y: f64, z: f64) -> f64 {
+        mut sum := 0.0
+        mut norm := 0.0
+        mut amp := 1.0
+        mut freq := self.frequency
+        mut i: i32 = 0
+        while i < self.octaves {
+            s := self.seed + (i as u32) * (1013904223 as u32)
+            sum += perlin::perlin3d(x * freq, y * freq, z * freq, s) * amp
+            norm += amp
+            amp *= self.gain
+            freq *= self.lacunarity
+            i += 1
+        }
+        when norm <= 0.0 { return 0.0 }
+        return sum / norm
+    }
+
+    // Ridged multifractal in [0.0, 1.0] (sharp mountain ranges).
+    pub fun ridged2d(self, x: f64, z: f64) -> f64 {
+        mut sum := 0.0
+        mut norm := 0.0
+        mut amp := 1.0
+        mut freq := self.frequency
+        mut i: i32 = 0
+        while i < self.octaves {
+            s := self.seed + (i as u32) * (1013904223 as u32)
+            v := 1.0 - abs_f64(simplex::simplex2d(x * freq, z * freq, s))
+            sum += (v * v) * amp
+            norm += amp
+            amp *= self.gain
+            freq *= self.lacunarity
+            i += 1
+        }
+        when norm <= 0.0 { return 0.0 }
+        return sum / norm
+    }
+
+    // Billow noise in [0.0, 1.0] (soft rolling hills / clouds).
+    pub fun billow2d(self, x: f64, z: f64) -> f64 {
+        mut sum := 0.0
+        mut norm := 0.0
+        mut amp := 1.0
+        mut freq := self.frequency
+        mut i: i32 = 0
+        while i < self.octaves {
+            s := self.seed + (i as u32) * (1013904223 as u32)
+            v := abs_f64(simplex::simplex2d(x * freq, z * freq, s))
+            sum += v * amp
+            norm += amp
+            amp *= self.gain
+            freq *= self.lacunarity
+            i += 1
+        }
+        when norm <= 0.0 { return 0.0 }
+        return sum / norm
+    }
+
+    // Domain-warped FBM in [-1.0, 1.0] (organic terrain/rivers).
+    pub fun warped2d(self, x: f64, z: f64, warp_amp: f64) -> f64 {
+        wx := self.fbm2d(x + 5.2, z + 1.3) * warp_amp
+        wz := self.fbm2d(x + 17.9, z + 9.4) * warp_amp
+        return self.fbm2d(x + wx, z + wz)
+    }
+
+    // Batch samples a width*height 2D FBM grid in [0.0, 1.0].
+    pub fun sample_grid2d(self, start_x: i32, start_z: i32, width: i32, height: i32) -> Vec<f64> {
+        mut out: Vec<f64> = Vec()
+        mut dz: i32 = 0
+        while dz < height {
+            mut dx: i32 = 0
+            while dx < width {
+                out.push(self.fbm2d_01((start_x + dx) as f64, (start_z + dz) as f64))
+                dx += 1
+            }
+            dz += 1
+        }
+        return out
+    }
+
+    pub fun fbm2d_f32(self, x: f32, z: f32) -> f32 => self.fbm2d_01(x as f64, z as f64) as f32
+
+    pub fun sample_heightmap_i32(self, start_x: i32, start_z: i32, width: i32, height: i32, min_h: i32, max_h: i32) -> Vec<i32> {
+        mut out: Vec<i32> = Vec()
+        span := (max_h - min_h) as f64
+        mut dz: i32 = 0
+        while dz < height {
+            mut dx: i32 = 0
+            while dx < width {
+                t := clamp01(self.fbm2d_01((start_x + dx) as f64, (start_z + dz) as f64))
+                out.push(min_h + ((t * span + 0.5) as i32))
+                dx += 1
+            }
+            dz += 1
+        }
+        return out
+    }
+
+    pub fun sample_heightmap_u8(self, start_x: i32, start_z: i32, width: i32, height: i32) -> Vec<u8> {
+        mut out: Vec<u8> = Vec()
+        mut dz: i32 = 0
+        while dz < height {
+            mut dx: i32 = 0
+            while dx < width {
+                t := clamp01(self.fbm2d_01((start_x + dx) as f64, (start_z + dz) as f64))
+                out.push((t * 255.0 + 0.5) as u8)
+                dx += 1
+            }
+            dz += 1
+        }
+        return out
+    }
+}

@@ -1,0 +1,94 @@
+// 2D Worley / Cellular / Voronoi noise (F1, F2-F1, and discrete cell IDs).
+
+use rnoise::hash
+use std::math
+
+// Returns normalized F1 distance in [0.0, 1.0].
+pub fun worley2d(x: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iz := hash::floor_i32(z)
+    mut min_d2 := 999.0
+    mut dz: i32 = -1
+    while dz <= 1 {
+        mut dx: i32 = -1
+        while dx <= 1 {
+            cx := ix + dx
+            cz := iz + dz
+            px := (cx as f64) + hash::hash2d_f64(cx, cz, seed)
+            pz := (cz as f64) + hash::hash2d_f64(cx, cz, seed ^ (2654435761 as u32))
+            ox := px - x
+            oz := pz - z
+            d2 := ox * ox + oz * oz
+            when d2 < min_d2 {
+                min_d2 = d2
+            }
+            dx += 1
+        }
+        dz += 1
+    }
+    mut d := math::sqrt(min_d2)
+    when d > 1.0 { d = 1.0 }
+    return d
+}
+
+// Returns F2 - F1 edge distance (0 at cell borders, ~1 at cell centers).
+pub fun worley2d_edge(x: f64, z: f64, seed: u32) -> f64 {
+    ix := hash::floor_i32(x)
+    iz := hash::floor_i32(z)
+    mut d1 := 999.0
+    mut d2 := 999.0
+    mut dz: i32 = -1
+    while dz <= 1 {
+        mut dx: i32 = -1
+        while dx <= 1 {
+            cx := ix + dx
+            cz := iz + dz
+            px := (cx as f64) + hash::hash2d_f64(cx, cz, seed)
+            pz := (cz as f64) + hash::hash2d_f64(cx, cz, seed ^ (2654435761 as u32))
+            ox := px - x
+            oz := pz - z
+            dist_sq := ox * ox + oz * oz
+            when dist_sq < d1 {
+                d2 = d1
+                d1 = dist_sq
+            } else when dist_sq < d2 {
+                d2 = dist_sq
+            }
+            dx += 1
+        }
+        dz += 1
+    }
+    mut edge := math::sqrt(d2) - math::sqrt(d1)
+    when edge > 1.0 { edge = 1.0 }
+    return edge
+}
+
+// Returns a deterministic cell ID hash for Voronoi biomes / territories.
+pub fun cell_id2d(x: f64, z: f64, seed: u32) -> u32 {
+    ix := hash::floor_i32(x)
+    iz := hash::floor_i32(z)
+    mut min_d2 := 999.0
+    mut best_x := ix
+    mut best_z := iz
+    mut dz: i32 = -1
+    while dz <= 1 {
+        mut dx: i32 = -1
+        while dx <= 1 {
+            cx := ix + dx
+            cz := iz + dz
+            px := (cx as f64) + hash::hash2d_f64(cx, cz, seed)
+            pz := (cz as f64) + hash::hash2d_f64(cx, cz, seed ^ (2654435761 as u32))
+            ox := px - x
+            oz := pz - z
+            d2 := ox * ox + oz * oz
+            when d2 < min_d2 {
+                min_d2 = d2
+                best_x = cx
+                best_z = cz
+            }
+            dx += 1
+        }
+        dz += 1
+    }
+    return hash::hash2d(best_x, best_z, seed)
+}

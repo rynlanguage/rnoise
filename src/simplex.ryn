@@ -1,0 +1,167 @@
+// 2D Simplex noise in [-1.0, 1.0].
+
+use rnoise::hash
+
+const F2: f64 = 0.3660254037844386
+const G2: f64 = 0.21132486540518713
+
+fun grad2_simplex(h: u32, dx: f64, dz: f64) -> f64 {
+    g := h & (7 as u32)
+    when g == (0 as u32) { return dx + dz }
+    when g == (1 as u32) { return -dx + dz }
+    when g == (2 as u32) { return dx - dz }
+    when g == (3 as u32) { return -dx - dz }
+    when g == (4 as u32) { return dx }
+    when g == (5 as u32) { return -dx }
+    when g == (6 as u32) { return dz }
+    return -dz
+}
+
+pub fun simplex2d(x: f64, z: f64, seed: u32) -> f64 {
+    s := (x + z) * F2
+    i := hash::floor_i32(x + s)
+    j := hash::floor_i32(z + s)
+    t := ((i + j) as f64) * G2
+    x0 := x - ((i as f64) - t)
+    z0 := z - ((j as f64) - t)
+
+    mut i1: i32 = 0
+    mut j1: i32 = 1
+    when x0 > z0 {
+        i1 = 1
+        j1 = 0
+    }
+
+    x1 := x0 - (i1 as f64) + G2
+    z1 := z0 - (j1 as f64) + G2
+    x2 := x0 - 1.0 + 2.0 * G2
+    z2 := z0 - 1.0 + 2.0 * G2
+
+    mut n0 := 0.0
+    t0 := 0.5 - x0 * x0 - z0 * z0
+    when t0 >= 0.0 {
+        t0_sq := t0 * t0
+        n0 = t0_sq * t0_sq * grad2_simplex(hash::hash2d(i, j, seed), x0, z0)
+    }
+
+    mut n1 := 0.0
+    t1 := 0.5 - x1 * x1 - z1 * z1
+    when t1 >= 0.0 {
+        t1_sq := t1 * t1
+        n1 = t1_sq * t1_sq * grad2_simplex(hash::hash2d(i + i1, j + j1, seed), x1, z1)
+    }
+
+    mut n2 := 0.0
+    t2 := 0.5 - x2 * x2 - z2 * z2
+    when t2 >= 0.0 {
+        t2_sq := t2 * t2
+        n2 = t2_sq * t2_sq * grad2_simplex(hash::hash2d(i + 1, j + 1, seed), x2, z2)
+    }
+
+    mut res := 70.0 * (n0 + n1 + n2)
+    when res < -1.0 { res = -1.0 }
+    when res > 1.0 { res = 1.0 }
+    return res
+}
+
+fun grad3_simplex(h: u32, dx: f64, dy: f64, dz: f64) -> f64 {
+    g := h & (15 as u32)
+    u := when g < (8 as u32) { dx } else { dy }
+    v := when g < (4 as u32) { dy } else when g == (12 as u32) || g == (14 as u32) { dx } else { dz }
+    s0 := when (g & (1 as u32)) == (0 as u32) { u } else { -u }
+    s1 := when (g & (2 as u32)) == (0 as u32) { v } else { -v }
+    return s0 + s1
+}
+
+// 3D Simplex noise in [-1.0, 1.0].
+pub fun simplex3d(x: f64, y: f64, z: f64, seed: u32) -> f64 {
+    f3 := 1.0 / 3.0
+    g3 := 1.0 / 6.0
+    s := (x + y + z) * f3
+    i := hash::floor_i32(x + s)
+    j := hash::floor_i32(y + s)
+    k := hash::floor_i32(z + s)
+    t := ((i + j + k) as f64) * g3
+    x0 := x - ((i as f64) - t)
+    y0 := y - ((j as f64) - t)
+    z0 := z - ((k as f64) - t)
+
+    mut i1: i32 = 0
+    mut j1: i32 = 0
+    mut k1: i32 = 0
+    mut i2: i32 = 0
+    mut j2: i32 = 0
+    mut k2: i32 = 0
+    when x0 >= y0 {
+        when y0 >= z0 {
+            i1 = 1
+            i2 = 1
+            j2 = 1
+        } else when x0 >= z0 {
+            i1 = 1
+            i2 = 1
+            k2 = 1
+        } else {
+            k1 = 1
+            i2 = 1
+            k2 = 1
+        }
+    } else {
+        when y0 < z0 {
+            k1 = 1
+            j2 = 1
+            k2 = 1
+        } else when x0 < z0 {
+            j1 = 1
+            j2 = 1
+            k2 = 1
+        } else {
+            j1 = 1
+            i2 = 1
+            j2 = 1
+        }
+    }
+
+    x1 := x0 - (i1 as f64) + g3
+    y1 := y0 - (j1 as f64) + g3
+    z1 := z0 - (k1 as f64) + g3
+    x2 := x0 - (i2 as f64) + 2.0 * g3
+    y2 := y0 - (j2 as f64) + 2.0 * g3
+    z2 := z0 - (k2 as f64) + 2.0 * g3
+    x3 := x0 - 1.0 + 3.0 * g3
+    y3 := y0 - 1.0 + 3.0 * g3
+    z3 := z0 - 1.0 + 3.0 * g3
+
+    mut n0 := 0.0
+    t0 := 0.6 - x0 * x0 - y0 * y0 - z0 * z0
+    when t0 >= 0.0 {
+        t0_sq := t0 * t0
+        n0 = t0_sq * t0_sq * grad3_simplex(hash::hash3d(i, j, k, seed), x0, y0, z0)
+    }
+
+    mut n1 := 0.0
+    t1 := 0.6 - x1 * x1 - y1 * y1 - z1 * z1
+    when t1 >= 0.0 {
+        t1_sq := t1 * t1
+        n1 = t1_sq * t1_sq * grad3_simplex(hash::hash3d(i + i1, j + j1, k + k1, seed), x1, y1, z1)
+    }
+
+    mut n2 := 0.0
+    t2 := 0.6 - x2 * x2 - y2 * y2 - z2 * z2
+    when t2 >= 0.0 {
+        t2_sq := t2 * t2
+        n2 = t2_sq * t2_sq * grad3_simplex(hash::hash3d(i + i2, j + j2, k + k2, seed), x2, y2, z2)
+    }
+
+    mut n3 := 0.0
+    t3 := 0.6 - x3 * x3 - y3 * y3 - z3 * z3
+    when t3 >= 0.0 {
+        t3_sq := t3 * t3
+        n3 = t3_sq * t3_sq * grad3_simplex(hash::hash3d(i + 1, j + 1, k + 1, seed), x3, y3, z3)
+    }
+
+    mut res := 32.0 * (n0 + n1 + n2 + n3)
+    when res < -1.0 { res = -1.0 }
+    when res > 1.0 { res = 1.0 }
+    return res
+}
