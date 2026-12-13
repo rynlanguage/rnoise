@@ -1,3 +1,5 @@
 name: rnoise
-version: 0.2.0
+version: 0.2.1
 owner: v3nn7
+description: Fast zero-GC procedural noise for Ryn: Perlin, Simplex, Worley/Voronoi, FBM, hashing
+license: MPL-2.0
